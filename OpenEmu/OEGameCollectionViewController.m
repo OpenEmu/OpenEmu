@@ -54,6 +54,8 @@ static NSString * const OEGameTableSortDescriptorsKey = @"OEGameTableSortDescrip
 @property (strong) NSDate *listViewSelectionChangeDate;
 @property (readonly) OEArrayController *gamesController;
 
+@property (strong, nullable) id token;
+
 @end
 
 @implementation OEGameCollectionViewController
@@ -73,6 +75,16 @@ static NSString * const OEGameTableSortDescriptorsKey = @"OEGameTableSortDescrip
     self.selectedViewTag = tag != -1 ? tag : 0;
 
     [[self listView] setDraggingSourceOperationMask:NSDragOperationCopy forLocal:NO];
+    
+    // Validate toolbar items if items are added, and Library is selected
+    __weak __auto_type weakSelf = self;
+    _token = [NSNotificationCenter.defaultCenter addObserverForName:NSToolbarWillAddItemNotification object:self.toolbar queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification * _Nonnull note) {
+        __auto_type self = weakSelf;
+        if (self == nil) return;
+        if (self.view.window == nil) return;
+        
+        [self _validateToolbarItems];
+    }];
 }
 
 - (void)viewWillAppear
@@ -107,6 +119,14 @@ static NSString * const OEGameTableSortDescriptorsKey = @"OEGameTableSortDescrip
         self.currentSearchTerm = nil;
         [self.listView reloadData];
         [self.gridView reloadData];
+    }
+}
+
+- (void)deinit
+{
+    if (_token != nil) {
+        [NSNotificationCenter.defaultCenter removeObserver:_token];
+        _token = nil;
     }
 }
 

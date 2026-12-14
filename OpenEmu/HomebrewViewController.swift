@@ -42,6 +42,8 @@ final class HomebrewViewController: NSViewController {
     private var games: [HomebrewGame] = []
     private var headerIndices: [Int] = []
     
+    private var token: NSObjectProtocol?
+    
     override func viewDidAppear() {
         super.viewDidAppear()
         
@@ -50,6 +52,25 @@ final class HomebrewViewController: NSViewController {
         // Fetch games if we haven't already, this allows reloading if an error occured, by switching to a different library view and then back to homebrew
         if games.isEmpty {
             updateGames()
+        }
+    }
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        
+        // Validate toolbar items if items are added, and Homebrew is selected
+        token = NotificationCenter.default.addObserver(forName: NSToolbar.willAddItemNotification, object: toolbar, queue: .main) { [weak self] notification in
+            guard let self = self,
+                  view.window != nil else { return }
+            
+            validateToolbarItems()
+        }
+    }
+    
+    deinit {
+        if let token = token {
+            NotificationCenter.default.removeObserver(token)
+            self.token = nil
         }
     }
     
