@@ -37,6 +37,8 @@ class ImageCollectionViewController: NSViewController {
     var currentSearchTerm = ""
     var itemSize = CGSize(width: 168, height: 143)
     
+    private var token: NSObjectProtocol?
+    
     private var isSelected: Bool {
         return view.superview != nil
     }
@@ -80,6 +82,21 @@ class ImageCollectionViewController: NSViewController {
                                                object: nil)
         
         reloadData()
+        
+        // Validate toolbar items if items are added, and Save States or Screenshots is selected
+        token = NotificationCenter.default.addObserver(forName: NSToolbar.willAddItemNotification, object: toolbar, queue: .main) { [weak self] notification in
+            guard let self = self,
+                  view.window != nil else { return }
+            
+            validateToolbarItems()
+        }
+    }
+    
+    deinit {
+        if let token = token {
+            NotificationCenter.default.removeObserver(token)
+            self.token = nil
+        }
     }
     
     func validateToolbarItems() {

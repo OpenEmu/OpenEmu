@@ -38,6 +38,10 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
     
     weak var toolbarOwner: AnyObject?
     
+    // Keep references to live NSToolbarItem objects on the toolbar (as opposed to items
+    // on the toolbar customisation palette)
+    private var liveItems = [NSToolbarItem.Identifier: NSToolbarItem]()
+    
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         return [.flexibleSpace,
                 .oeAdd,
@@ -67,27 +71,64 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
     }
     
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard let item = makeToolbarItem(itemIdentifier) else { return nil }
         
-        switch itemIdentifier {
+        if flag {
+            liveItems[itemIdentifier] = item
+        }
+        // Workaround for displaying the default toolbar (in the customisation palette) with "View Mode" included (ie. avoiding
+        // "View Mode" being the first sent to the overflow area)
+        if (!flag && (itemIdentifier == .oeViewMode)) {
+            item.visibilityPriority = .standard
+        }
+        return item
+    }
+    
+    private func makeToolbarItem(_ identifier: NSToolbarItem.Identifier) -> NSToolbarItem? {
+        switch identifier {
         case .oeGridSize:
-            return gridSizeToolbarItem
+            return makeGridSizeToolbarItem()
         case .oeViewMode:
-            return viewModeToolbarItem
+            return makeViewModeToolbarItem()
         case .oeCategory:
-            return categoryToolbarItem
+            return makeCategoryToolbarItem()
         case .oeSearch:
-            return searchToolbarItem
+            return makeSearchToolbarItem()
         case .oeAdd:
-            return addToolbarItem
+            return makeAddToolbarItem()
         default:
             return nil
         }
     }
     
+    private func liveToolbarItem(_ identifier: NSToolbarItem.Identifier) -> NSToolbarItem {
+        if let existing = liveItems[identifier] {
+            return existing
+        }
+        
+        let item = makeToolbarItem(identifier)!
+        liveItems[identifier] = item
+        return item
+    }
+    
+    var gridSizeToolbarItem: NSToolbarItem { liveToolbarItem(.oeGridSize) }
+    var viewModeToolbarItem: NSToolbarItem { liveToolbarItem(.oeViewMode) }
+    var categoryToolbarItem: NSToolbarItem { liveToolbarItem(.oeCategory) }
+    var searchToolbarItem: NSToolbarItem { liveToolbarItem(.oeSearch) }
+    var addToolbarItem: NSToolbarItem { liveToolbarItem(.oeAdd) }
+    
+    var searchField: OESearchField {
+        if #available(macOS 11.0, *),
+           let searchItem = searchToolbarItem as? NSSearchToolbarItem {
+            return searchItem.searchField as! OESearchField
+        }
+        
+        return searchToolbarItem.view as! OESearchField
+    }
+    
     // MARK: - Grid Size
     
-    private(set) lazy var gridSizeToolbarItem: NSToolbarItem = {
-        
+    private func makeGridSizeToolbarItem() -> NSToolbarItem {
         let slider = GridSizeSlider()
         slider.target = toolbarOwner
         slider.slider.action = #selector(LibraryController.changeGridSize(_:))
@@ -103,10 +144,9 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
         item.menuFormRepresentation = gridSizeMenu
         
         return item
-    }()
-    
+    }
+
     private lazy var gridSizeMenu: NSMenuItem = {
-        
         let decrease = NSMenuItem()
         decrease.title = NSLocalizedString("Decrease Grid Size", comment: "")
         decrease.action = #selector(LibraryController.decreaseGridSize(_:))
@@ -127,8 +167,7 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
     
     // MARK: - View Mode
     
-    private(set) lazy var viewModeToolbarItem: NSToolbarItem = {
-        
+    private func makeViewModeToolbarItem() -> NSToolbarItem {
         let images = [NSImage(named: NSImage.iconViewTemplateName)!,
                       NSImage(named: NSImage.listViewTemplateName)!]
         
@@ -145,10 +184,9 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
         item.label = NSLocalizedString("View Mode", comment:"Toolbar, view mode selector label")
         
         return item
-    }()
+    }
     
     private lazy var viewModeMenu: NSMenuItem = {
-        
         let gridView = NSMenuItem()
         gridView.title = NSLocalizedString("as Grid", tableName: "MainMenu", comment: "")
         gridView.action = #selector(LibraryController.switchToGridView(_:))
@@ -169,15 +207,14 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
     
     // MARK: - Category
     
-    private(set) lazy var categoryToolbarItem: NSToolbarItem = {
-        
+    private func makeCategoryToolbarItem() -> NSToolbarItem {
         let titles = [NSLocalizedString("Toolbar: Library", value: "Library", comment: "toolbar, category label"),
                       NSLocalizedString("Toolbar: Save States", value: "Save States", comment: "toolbar, category label"),
                       NSLocalizedString("Toolbar: Screenshots", value: "Screenshots", comment: "toolbar, category label"),
                       NSLocalizedString("Toolbar: Homebrew", value: "Homebrew", comment: "toolbar, category label")]
         
         let segmControl = NSSegmentedControl(labels: titles, trackingMode: .selectOne, target: toolbarOwner, action: #selector(LibraryController.switchCategory(_:)))
-        
+
         let item = NSToolbarItem(itemIdentifier: .oeCategory)
         item.view = segmControl
         item.visibilityPriority = .high
@@ -185,10 +222,9 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
         item.label = NSLocalizedString("Category", comment:"Toolbar, category selector label")
         
         return item
-    }()
+    }
     
     private lazy var categoryMenu: NSMenuItem = {
-        
         let library = NSMenuItem()
         library.title = NSLocalizedString("Toolbar: Library", value: "Library", comment: "")
         library.tag = 100
@@ -221,7 +257,7 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
     
     // MARK: - Search
     
-    private(set) lazy var searchField: OESearchField = {
+    private func makeSearchField() -> OESearchField {
         let searchField = OESearchField()
         searchField.lineBreakMode = .byClipping
         searchField.usesSingleLineMode = true
@@ -233,29 +269,28 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
         searchField.target = toolbarOwner
         searchField.widthAnchor.constraint(lessThanOrEqualToConstant: 166).isActive = true
         return searchField
-    }()
+    }
     
-    private(set) lazy var searchToolbarItem: NSToolbarItem = {
+    private func makeSearchToolbarItem() -> NSToolbarItem {
         let label = NSLocalizedString("Search", comment:"Toolbar, search field label")
         if #available(macOS 11.0, *) {
             let item = NSSearchToolbarItem(itemIdentifier: .oeSearch)
-            item.searchField = searchField
+            item.searchField = makeSearchField()
             item.label = label
             
             return item
         } else {
             let item = NSToolbarItem(itemIdentifier: .oeSearch)
-            item.view = searchField
+            item.view = makeSearchField()
             item.label = label
             
             return item
         }
-    }()
+    }
     
     // MARK: - Add
     
-    private(set) lazy var addToolbarItem: NSToolbarItem = {
-        
+    private func makeAddToolbarItem() -> NSToolbarItem {
         let images = [NSImage(named: NSImage.addTemplateName)!]
         
         let segmControl = NSSegmentedControl(images: images, trackingMode: .momentary, target: nil, action: nil)
@@ -272,10 +307,9 @@ final class LibraryToolbarDelegate: NSObject, NSToolbarDelegate {
         item.menuFormRepresentation = addMenu
         
         return item
-    }()
+    }
     
     private lazy var addMenu: NSMenu = {
-        
         let addToLibrary = NSMenuItem()
         addToLibrary.title = NSLocalizedString("Add to Library…", comment: "")
         addToLibrary.action = #selector(LibraryController.addToLibrary(_:))

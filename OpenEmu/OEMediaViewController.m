@@ -58,6 +58,8 @@ static NSString * const OESelectedMediaKey = @"_OESelectedMediaKey";
 @property (strong) NSPredicate *searchPredicate;
 @property (copy, nullable) NSString *currentSearchTerm;
 
+@property (strong, nullable) id token;
+
 @end
 
 @implementation OEMediaViewController
@@ -84,6 +86,16 @@ static NSString * const OESelectedMediaKey = @"_OESelectedMediaKey";
 
     self.gridView.automaticallyMinimizeRowMargin = YES;
     self.gridView.cellClass = [OEGridMediaItemCell class];
+    
+    // Validate toolbar items if items are added, and Save States or Screenshots is selected
+    __weak __auto_type weakSelf = self;
+    _token = [NSNotificationCenter.defaultCenter addObserverForName:NSToolbarWillAddItemNotification object:self.toolbar queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification * _Nonnull note) {
+        __auto_type self = weakSelf;
+        if (self == nil) return;
+        if (self.view.window == nil) return;
+        
+        [self _validateToolbarItems];
+    }];
 }
 
 - (void)viewDidAppear
@@ -109,6 +121,14 @@ static NSString * const OESelectedMediaKey = @"_OESelectedMediaKey";
         _searchPredicate = [NSPredicate predicateWithValue:YES];
         _searchKeys = @[@"rom.game.gameTitle", @"rom.game.name", @"rom.game.system.lastLocalizedName", @"name"];
         [self reloadData];
+    }
+}
+
+- (void)deinit
+{
+    if (_token != nil) {
+        [NSNotificationCenter.defaultCenter removeObserver:_token];
+        _token = nil;
     }
 }
 

@@ -53,6 +53,8 @@ final class LibraryController: NSTabViewController, NSMenuItemValidation {
     
     override var nibName: NSNib.Name? { "LibraryController" }
     
+    private var token: NSObjectProtocol?
+    
     @objc weak var delegate: LibraryControllerDelegate?
     lazy var toolbar: LibraryToolbar = {
         let toolbar = LibraryToolbar(identifier: "OELibraryToolbar")
@@ -147,6 +149,21 @@ final class LibraryController: NSTabViewController, NSMenuItemValidation {
             }
             self.selectedTabViewItemIndex = idx
         }
+        
+        // Validate toolbar items if items are added
+        token = NotificationCenter.default.addObserver(forName: NSToolbar.willAddItemNotification, object: toolbar, queue: .main) { [weak self] notification in
+            guard let self = self,
+                  view.window != nil else { return }
+            
+            validateToolbarItems()
+        }
+    }
+    
+    deinit {
+        if let token = token {
+            NotificationCenter.default.removeObserver(token)
+            self.token = nil
+        }
     }
     
     var newSaveStatesViewObserver: Any?
@@ -220,7 +237,7 @@ final class LibraryController: NSTabViewController, NSMenuItemValidation {
     override func viewDidAppear() {
         super.viewDidAppear()
         
-        toolbar.categorySelector.selectedSegment = selectedCatagory.rawValue
+        validateToolbarItems()
     }
     
     override func viewWillDisappear() {
@@ -340,6 +357,13 @@ final class LibraryController: NSTabViewController, NSMenuItemValidation {
     }
     
     // MARK: - Validation
+    
+    func validateToolbarItems() {
+        toolbar.categorySelector.selectedSegment = selectedCatagory.rawValue
+        
+        let zoomValue = UserDefaults.standard.float(forKey: OELastGridSizeKey)
+        toolbar.gridSizeSlider.floatValue = zoomValue
+    }
     
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         guard let currentSubviewController = tabView.selectedTabViewItem?.viewController else { return false }
