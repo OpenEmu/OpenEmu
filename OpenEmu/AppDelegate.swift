@@ -959,6 +959,10 @@ extension AppDelegate: NSMenuDelegate {
     func application(_ application: OpenEmuApplication, didBeginModalSessionForWindow window: NSWindow) {
         updateEventHandlers()
     }
+
+    func applicationDidEndModalSession(application: OpenEmuApplication) {
+        updateEventHandlers()
+    }
     
     fileprivate var shouldHandleControllerEvents: Bool {
         if NSApp.modalWindow != nil {
