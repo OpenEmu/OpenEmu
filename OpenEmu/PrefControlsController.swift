@@ -135,9 +135,7 @@ final class PrefControlsController: NSViewController {
         rebuildSystemsMenu()
         setUpInputMenu()
         
-        // Restore previous state.
-        changeInputDevice(nil)
-        
+        // Restore the system before resolving its player and device bindings.
         let pluginName = UserDefaults.standard.string(forKey: lastControlsPluginIdentifierKey)
         consolesPopupButton.selectItem(at: 0)
         let itemIndex = consolesPopupButton.indexOfItem(withRepresentedObject: pluginName)
@@ -237,6 +235,8 @@ final class PrefControlsController: NSViewController {
     }
     
     private func tearDownEventMonitor() {
+        // A release while another window has focus won't reach this monitor.
+        resetInputCapture()
         guard let eventMonitor = eventMonitor else { return }
         
         OEDeviceManager.shared.removeMonitor(eventMonitor)
@@ -261,6 +261,7 @@ final class PrefControlsController: NSViewController {
     }
     
     @objc private func devicesDidUpdate(_ notification: Notification) {
+        resetInputCapture()
         setUpInputMenu()
     }
     
@@ -340,14 +341,12 @@ final class PrefControlsController: NSViewController {
     }
     
     private func updateInputPopupButtonSelection() {
+        // A missing handler during setup or reconnection is a temporary
+        // fallback. Only an explicit choice should change the preference.
         let keyboardIsSelected = UserDefaults.standard.bool(forKey: keyboardBindingsIsSelectedKey)
         
         let currentDeviceHandler = currentSystemBindings?.devicePlayerBindings(forPlayer: selectedPlayer)?.deviceHandler
         let representedObject = (keyboardIsSelected || currentDeviceHandler == nil) ? keyboardMenuItemRepresentedObject as NSString : currentDeviceHandler
-        
-        if !keyboardIsSelected && currentDeviceHandler == nil {
-            UserDefaults.standard.set(true, forKey: keyboardBindingsIsSelectedKey)
-        }
         
         for item in inputPopupButton.itemArray {
             if item.state == .on {
@@ -449,6 +448,7 @@ final class PrefControlsController: NSViewController {
         
         // Make sure no key is selected before switching the system
         selectedKey = nil
+        resetInputCapture()
         
         let preferenceView = controlsSetupView!
         preferenceView.bindingsProvider = currentPlayerBindings
@@ -472,7 +472,7 @@ final class PrefControlsController: NSViewController {
         UserDefaults.standard.set(systemIdentifier, forKey: lastControlsPluginIdentifierKey)
         
         changePlayer(playerPopupButton)
-        changeInputDevice(inputPopupButton)
+        updateInputPopupButtonSelection()
         
         setUpControllerImageView()
     }
@@ -483,6 +483,7 @@ final class PrefControlsController: NSViewController {
     }
     
     @IBAction func changeInputDevice(_ sender: Any?) {
+        resetInputCapture()
         guard let representedObject = inputPopupButton.selectedItem?.representedObject
         else {
             inputPopupButton.selectItem(at: 0)
@@ -549,6 +550,11 @@ final class PrefControlsController: NSViewController {
     }
     
     // MARK: - Input and Bindings Management
+
+    private func resetInputCapture() {
+        readingEvent = nil
+        ignoredEvents.removeAll()
+    }
     
     private var isKeyboardEventSelected: Bool {
         return inputPopupButton.selectedItem?.representedObject as? String == keyboardMenuItemRepresentedObject
