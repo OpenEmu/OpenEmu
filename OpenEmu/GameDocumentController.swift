@@ -126,8 +126,6 @@ class GameDocumentController: NSDocumentController {
     
     fileprivate func setUpGameDocument(_ document: OEGameDocument, display displayDocument: Bool, fullScreen: Bool, completionHandler: ((OEGameDocument?, NSError?) -> Void)?) {
         
-        addDocument(document)
-        
         document.setUpGame { success, error in
             
             if success {
@@ -169,6 +167,7 @@ class GameDocumentController: NSDocumentController {
     override func openGameDocument(with game: OEDBGame, display displayDocument: Bool, fullScreen: Bool, completionHandler: @escaping (OEGameDocument?, Error?) -> Void) {
         do {
             let document = try OEGameDocument(game: game, core: nil)
+            addDocument(document)
             setUpGameDocument(document, display: displayDocument, fullScreen: fullScreen, completionHandler: completionHandler)
         } catch {
             completionHandler(nil, error)
@@ -178,6 +177,7 @@ class GameDocumentController: NSDocumentController {
     override func openGameDocument(with rom: OEDBRom, display displayDocument: Bool, fullScreen: Bool, completionHandler: @escaping (OEGameDocument?, Error?) -> Void) {
         do {
             let document = try OEGameDocument(rom: rom, core: nil)
+            addDocument(document)
             setUpGameDocument(document, display: displayDocument, fullScreen: fullScreen, completionHandler: completionHandler)
         } catch {
             completionHandler(nil, error)
@@ -187,6 +187,7 @@ class GameDocumentController: NSDocumentController {
     override func openGameDocument(with saveState: OEDBSaveState, display displayDocument: Bool, fullScreen: Bool, completionHandler: @escaping (OEGameDocument?, Error?) -> Void) {
         do {
             let document = try OEGameDocument(saveState: saveState)
+            addDocument(document)
             setUpGameDocument(document, display: displayDocument, fullScreen: fullScreen, completionHandler: completionHandler)
         } catch {
             completionHandler(nil, error)
